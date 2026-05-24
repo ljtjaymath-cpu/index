@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmic Tycoon: Multiverse Edition</title>
+    <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Roboto:wght@400;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --gold: #FFD700; --accent: #00D2FF; --bg: #0A0A0B; --panel: #1A1A1D; --btn: #2C3E50; --danger: #e74c3c; }
+        body { margin: 0; background: var(--bg); color: white; font-family: 'Roboto', sans-serif; overflow: hidden; user-select: none; }
+        .header { height: 80px; background: rgba(0,0,0,0.95); border-bottom: 3px solid var(--gold); display: flex; justify-content: space-between; align-items: center; padding: 0 25px; position: fixed; top: 0; width: 100%; z-index: 1000; box-sizing: border-box; box-shadow: 0 5px 25px rgba(0,0,0,0.7); }
+        .cash-display { font-family: 'Bungee', cursive; font-size: 28px; color: var(--gold); text-shadow: 0 0 10px rgba(255,215,0,0.6); }
+        .mult-tag { font-size: 14px; color: var(--accent); background: rgba(0,210,255,0.1); padding: 4px 12px; border-radius: 20px; margin-left: 10px; border: 1px solid rgba(0,210,255,0.3); }
+        #hub-view { height: 100vh; padding: 110px 20px 40px; box-sizing: border-box; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 25px; overflow-y: auto; background: radial-gradient(circle at center, #1b2735 0%, #090a0f 100%); }
+        .phase-card { height: 250px; border-radius: 25px; border: 2px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 30px; cursor: pointer; transition: 0.3s; position: relative; overflow: hidden; background-size: cover; background-position: center; }
+        .phase-card:hover { transform: translateY(-5px); border-color: var(--gold); box-shadow: 0 15px 35px rgba(255,215,0,0.3); }
+        .phase-card.locked { filter: grayscale(1) brightness(0.3); cursor: not-allowed; }
+        .phase-card h2 { font-family: 'Bungee', cursive; font-size: 22px; margin: 0; text-shadow: 2px 2px 5px black; text-align: center; }
+        #game-view { display: none; height: 100vh; padding-top: 80px; box-sizing: border-box; flex-direction: column; }
+        #mine-container { flex: 1; display: flex; overflow-y: auto; background: #0b0b0d; position: relative; }
+        .shaft-area { width: 100px; background: rgba(0,0,0,0.8); border-right: 4px solid #333; position: relative; }
+        #elevator { width: 80px; height: 90px; background: url('https://img.icons8.com/clouds/100/elevator.png') no-repeat center/contain; position: absolute; left: 10px; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; transition: top 0.1s linear; cursor: pointer; }
+        .el-cargo { background: var(--gold); color: black; font-weight: 900; font-size: 12px; padding: 2px 8px; border-radius: 5px; margin-top: -10px; }
+        .floor { height: 180px; border-bottom: 2px solid #222; position: relative; flex: 1; border-left: 2px solid #444; }
+        .gem-sprite { width: 75px; height: 75px; position: absolute; right: 80px; top: 50px; animation: float 2.5s infinite ease-in-out; }
+        .worker-sprite { width: 65px; position: absolute; bottom: 20px; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        .shop-bar { height: 150px; background: var(--panel); border-top: 4px solid #333; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; padding: 15px; }
+        .upgrade-btn { background: var(--btn); border: none; border-radius: 15px; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; border-bottom: 5px solid #1a252f; position: relative; }
+        .upgrade-btn:active { transform: translateY(3px); border-bottom: 2px solid #1a252f; }
+        .upgrade-btn b { color: var(--gold); font-size: 15px; margin-bottom: 4px; text-align: center; }
+        .upgrade-btn span { font-size: 11px; opacity: 0.9; }
+        #offline-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 10000; display: none; justify-content: center; align-items: center; }
+        #tutorial-overlay { position: fixed; top: 100px; left: 50%; transform: translateX(-50%); z-index: 10005; display: none; pointer-events: none; }
+        .modal-box { background: #1a1a1d; border: 3px solid var(--gold); border-radius: 20px; width: 350px; padding: 30px; text-align: center; box-shadow: 0 0 50px rgba(0,0,0,1); }
+        .tutorial-box { background: #1a1a1d; border: 3px solid var(--gold); border-radius: 20px; width: 320px; padding: 20px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.9); pointer-events: auto; }
+        .modal-box button, .tutorial-box button { margin: 10px; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; border: none; }
+        .btn-green { background: #27ae60; color: white; }
+        .btn-ad { background: linear-gradient(45deg, #f1c40f, #f39c12); color: black; }
+        .tutorial-highlight { animation: pulse-guide 1s infinite !important; border: 2px solid #e67e22 !important; box-shadow: 0 0 20px #e67e22 !important; }
+        @keyframes pulse-guide { 50% { transform: scale(1.05); } }
+        .pop-text { position: absolute; color: #2ecc71; font-weight: 900; font-size: 20px; pointer-events: none; animation: moveUp 1.2s forwards; z-index: 9999; text-shadow: 0px 0px 5px black; }
+        @keyframes moveUp { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-60px); opacity: 0; } }
+    </style>
+</head>
+<body>
+
+<div id="tutorial-overlay">
+    <div class="tutorial-box">
+        <h3 id="t-title" style="margin-top:0; color:var(--gold);"></h3>
+        <p id="t-text" style="font-size:14px; line-height:1.4;"></p>
+        <button class="btn-green" id="t-btn" onclick="nextTutorialStep()">Got it</button>
+    </div>
+</div>
+
+<div id="offline-overlay">
+    <div class="modal-box">
+        <h3>🚀 Welcome Back!</h3>
+        <p>Auto-Managers earned while you were away:</p>
+        <h2 style="color: var(--gold);" id="offline-cash">$0</h2>
+        <button class="btn-ad" onclick="claimOffline(true)">📺 Watch Ad to Double!</button>
+        <button class="btn-green" onclick="claimOffline(false)">Claim</button>
+    </div>
+</div>
+
+<div class="header">
+    <div style="display:flex; align-items:center;">
+        <button onclick="goHub()" id="back-btn" style="display:none; background:var(--danger); border:none; color:white; padding:10px 15px; border-radius:8px; margin-right:15px; cursor:pointer; font-weight:bold;">🏠 Back</button>
+        <div class="cash-display">$ <span id="cash-val">0</span> <span class="mult-tag" id="mult-val">x1.0</span></div>
+    </div>
+    <button onclick="prestige()" style="background:#8e44ad; border:none; color:white; padding:12px 20px; border-radius:10px; cursor:pointer; font-weight:bold;">🧬 Prestige</button>
+</div>
+
+<div id="hub-view"></div>
+
+<div id="game-view">
+    <div id="mine-container">
+        <div class="shaft-area"><div id="elevator"><div class="el-cargo" id="el-load">0</div></div></div>
+        <div id="floors-list" style="flex:1"></div>
+    </div>
+    <div class="shop-bar">
+        <button class="upgrade-btn" id="guide-floor" onclick="wrappedBuyFloor()"><b>⚒️ Expand Floor</b><span id="c-floor">--</span></button>
+        <button class="upgrade-btn" onclick="buyWorker()"><b>⚡ Mining Speed</b><span id="c-work">--</span></button>
+        <button class="upgrade-btn" onclick="buyEl()"><b>🚀 Elevator Cap.</b><span id="c-el">--</span></button>
+        <button class="upgrade-btn" id="guide-manager" onclick="wrappedBuyManager()"><b>👨‍💼 Auto Manager</b><span id="c-manager">--</span></button>
+        <button class="upgrade-btn" id="ad-btn" onclick="wrappedShowRewardAd()" style="background: linear-gradient(45deg, #f1c40f, #f39c12);"><b>📺 Sponsor Reward</b><span id="ad-status">Claim Cash</span></button>
+    </div>
+</div>
+
+<script>
+    let sdk = null, isPaused = false, sdkAvailable = false;
+    
+    function formatNum(num) {
+        if (num < 1000) return Math.floor(num).toString();
+        const suffixes = ["", "k", "M", "B", "T", "Qa", "Qi", "Sx", "Sp"];
+        const suffixNum = Math.floor(("" + Math.floor(num)).length / 3);
+        let shortValue = parseFloat((suffixNum != 0 ? (num / Math.pow(1000, suffixNum)) : num).toPrecision(3));
+        return (shortValue % 1 != 0 ? shortValue.toFixed(1) : shortValue) + suffixes[suffixNum];
+    }
+
+    const PHASES = {
+        1: { name: "Earth Crust", color: "#4d342c", val: 50, cost: 0, gem: "https://img.icons8.com/emoji/96/rock-emoji.png" },
+        2: { name: "Mantle Magma", color: "#922b21", val: 300, cost: 25000, gem: "https://img.icons8.com/emoji/96/fire.png" },
+        3: { name: "Diamond Core", color: "#1b4f72", val: 1500, cost: 500000, gem: "https://img.icons8.com/emoji/96/gem-stone.png" },
+        4: { name: "Dark Side of Moon", color: "#2e4053", val: 8000, cost: 8000000, gem: "https://img.icons8.com/emoji/96/moon-emoji.png" },
+        5: { name: "Mars Ruins", color: "#ba4a00", val: 45000, cost: 120000000, gem: "https://img.icons8.com/emoji/96/alien-emoji.png" }
+    };
+
+    let state = { cash: 500, unlocked: [1], activeId: null, multiplier: 1.0, data: {}, tutorialProgress: 0, lastSaveTime: Date.now() };
+    let adCooldown = false, pendingOfflineCash = 0, lastFrameTime = performance.now();
+
+    const tutorialSteps = [
+        { title: "Need Cash?", text: "Click the flashing [📺 Sponsor Reward] button below to get your startup fund!", element: "ad-btn" },
+        { title: "Expand Mine", text: "Great! Now click [⚒️ Expand Floor] to dig deeper and increase production.", element: "guide-floor" },
+        { title: "Automation", text: "Tired of clicking the elevator? Hire an [👨‍💼 Auto Manager] to automate it!", element: "guide-manager" },
+        { title: "You are Ready!", text: "Tutorial finished! Earn more cash to unlock new cosmic planets!", element: null }
+    ];
+
+    function getManagerCost(id) { return id === 1 ? 30000 : 100000 * id; }
+
+    // 核心修復：強制結構驗證，防止任何損壞的存檔導致黑屏
+    function loadAndVerifyState() {
+        const defaultState = { cash: 500, unlocked: [1], activeId: null, multiplier: 1.0, data: {}, tutorialProgress: 0, lastSaveTime: Date.now() };
+        try {
+            const saved = localStorage.getItem('cosmicTycoonSaveV3');
+            if(saved) {
+                const parsed = JSON.parse(saved);
+                state = Object.assign({}, defaultState, parsed);
+                if (!Array.isArray(state.unlocked)) state.unlocked = [1];
+                if (typeof state.data !== 'object' || state.data === null) state.data = {};
+            } else {
+                state = defaultState;
+            }
+        } catch(e) {
+            console.error("Save state corrupted, resetting to defaults.", e);
+            state = defaultState;
+        }
+
+        Object.keys(PHASES).forEach(id => {
+            if(!state.data[id]) {
+                state.data[id] = { floors: 1, elSpeed: 60, workSpeed: 5, elPos: 0, elCargo: 0, elDir: 1, stocks: [0], manager: false };
+            }
+        });
+    }
+
+    function startMainGameLogic() {
+        loadAndVerifyState();
+
+        const now = Date.now(), offlineSeconds = (now - (state.lastSaveTime || now)) / 1000;
+        if (offlineSeconds > 60) {
+            let totalOffline = 0;
+            state.unlocked.forEach(id => {
+                const p = state.data[id];
+                if (p && p.manager) totalOffline += (p.workSpeed * PHASES[id].val * state.multiplier) * p.floors * offlineSeconds;
+            });
+            if (totalOffline > 0) {
+                pendingOfflineCash = totalOffline;
+                document.getElementById('offline-cash').innerText = "$" + formatNum(pendingOfflineCash);
+                document.getElementById('offline-overlay').style.display = 'flex';
+            }
+        }
+
+        state.lastSaveTime = now;
+        document.getElementById('mult-val').innerText = `x${state.multiplier}`;
+        renderHub();
+        requestAnimationFrame(gameLoop);
+        if(state.tutorialProgress < 4) checkTutorial();
+        setInterval(save, 5000);
+    }
+
+    // 核心修復：標準化 SDK 初始化，移除非必要限制，利於 CrazyGames 掃描器識別
+    async function init() {
+        if (window.CrazyGames && window.CrazyGames.SDK) {
+            try {
+                sdk = window.CrazyGames.SDK;
+                await sdk.install();
+                sdkAvailable = true;
+                console.log("CrazyGames SDK V3 Installed Successfully.");
+            } catch (e) { 
+                console.error("SDK Install failed:", e); 
+            }
+        } else {
+            console.log("Running in local environment without CrazyGames SDK script.");
+        }
+        startMainGameLogic();
+    }
+
+    function save() { state.lastSaveTime = Date.now(); localStorage.setItem('cosmicTycoonSaveV3', JSON.stringify(state)); }
+
+    function gameLoop(currentTime) {
+        const dt = (currentTime - lastFrameTime) / 1000;
+        lastFrameTime = currentTime;
+        if (!isPaused && dt > 0 && dt < 1) updateGameLogic(dt);
+        requestAnimationFrame(gameLoop);
+    }
+
+    function updateGameLogic(dt) {
+        state.unlocked.forEach(id => {
+            const p = state.data[id]; if(!p) return;
+            const isVisible = (state.activeId == id), prodPerSec = p.workSpeed * PHASES[id].val * state.multiplier;
+            
+            for(let i=0; i<p.floors; i++) {
+                p.stocks[i] += prodPerSec * dt;
+                if(isVisible && document.getElementById(`s-${i}`)) {
+                    document.getElementById(`s-${i}`).innerText = formatNum(p.stocks[i]);
+                }
+            }
+            
+            if (p.manager || p.elCargo > 0 || p.elPos > 0) {
+                p.elPos += p.elSpeed * p.elDir * dt * 5;
+                const maxY = (p.floors - 1) * 180;
+                if(p.elPos >= maxY) { p.elPos = maxY; p.elDir = -1; }
+                if(p.elPos <= 0) {
+                    if(p.elCargo > 0) { state.cash += p.elCargo; if(isVisible) createPopText(50, 100, `+$${formatNum(p.elCargo)}`); p.elCargo = 0; }
+                    p.elPos = 0; p.elDir = p.manager ? 1 : 0;
+                }
+                for(let i=0; i<p.floors; i++) {
+                    if(Math.abs(p.elPos - i*180) < p.elSpeed * dt * 5) { p.elCargo += p.stocks[i]; p.stocks[i] = 0; }
+                }
+                if(isVisible) {
+                    document.getElementById('elevator').style.top = p.elPos + 'px';
+                    document.getElementById('el-load').innerText = formatNum(p.elCargo);
+                }
+            }
+        });
+        document.getElementById('cash-val').innerText = formatNum(state.cash);
+    }
+
+    function getCostFloor(p, id) { return Math.floor((15000 * id) * Math.pow(1.18, p.floors - 1)); }
+    function getCostWork(p, id) { return Math.floor((5000 * id) * Math.pow(1.25, (p.workSpeed - 5)/5)); }
+    function getCostEl(p, id) { return Math.floor((8000 * id) * Math.pow(1.3, (p.elSpeed - 60)/20)); }
+
+    function renderHub() {
+        const hub = document.getElementById('hub-view'); if(!hub) return;
+        hub.innerHTML = '';
+        Object.keys(PHASES).forEach(id => {
+            const unlocked = state.unlocked.includes(parseInt(id)), card = document.createElement('div');
+            card.className = `phase-card ${unlocked ? '' : 'locked'}`;
+            card.style.backgroundColor = PHASES[id].color;
+            card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url('${PHASES[id].gem}')`;
+            card.innerHTML = `<h2>${PHASES[id].name}</h2>`;
+            if(!unlocked) card.innerHTML += `<button onclick="unlock(${id}, event)" style="background:var(--gold); border:none; padding:8px 15px; border-radius:8px; cursor:pointer; font-weight:bold; margin-top:10px;">Unlock $${formatNum(PHASES[id].cost)}</button>`;
+            else card.onclick = () => enterPhase(parseInt(id));
+            hub.appendChild(card);
+        });
+    }
+
+    function triggerMidroll(callback) {
+        if (sdkAvailable && sdk) {
+            sdk.ad.requestAd('midroll', { adStarted: () => { isPaused = true; }, adFinished: () => { isPaused = false; callback(); }, adError: () => { isPaused = false; callback(); } });
+        } else { callback(); }
+    }
+
+    function enterPhase(id) {
+        triggerMidroll(() => {
+            state.activeId = id;
+            document.getElementById('hub-view').style.display = 'none';
+            document.getElementById('game-view').style.display = 'flex';
+            document.getElementById('back-btn').style.display = 'block';
+            
+            const list = document.getElementById('floors-list'); list.innerHTML = '';
+            for(let i=0; i<state.data[id].floors; i++) {
+                const f = document.createElement('div'); f.className = 'floor';
+                f.style.background = `linear-gradient(90deg, ${PHASES[id].color}, #111)`;
+                f.innerHTML = `<div style="padding:15px; font-weight:bold; font-size:18px;">B${i+1}F - <span id="s-${i}" style="color:var(--gold);">0</span></div><img src="${PHASES[id].gem}" class="gem-sprite"><img src="https://img.icons8.com/color/96/worker-male.png" class="worker-sprite" style="left:40%">`;
+                list.appendChild(f);
+            }
+            document.getElementById('elevator').onclick = () => { if(!state.data[id].manager && state.data[id].elPos === 0) state.data[id].elDir = 1; };
+            updateShop(); checkTutorial();
+        });
+    }
+
+    function showRewardAd(onSuccess) {
+        if (adCooldown) return;
+        if (sdkAvailable && sdk) {
+            sdk.ad.requestAd('rewarded', { adStarted: () => { isPaused = true; }, adFinished: () => { isPaused = false; onSuccess(); startAdCooldown(); }, adError: () => { isPaused = false; onSuccess(); startAdCooldown(); } });
+        } else { onSuccess(); startAdCooldown(); }
+    }
+
+    function startAdCooldown() {
+        adCooldown = true; document.getElementById('ad-btn').disabled = true; document.getElementById('ad-status').innerText = "Cooldown...";
+        setTimeout(() => { adCooldown = false; document.getElementById('ad-btn').disabled = false; document.getElementById('ad-status').innerText = "Claim Cash"; }, 15000);
+    }
+
+    function wrappedShowRewardAd() {
+        const isFirst = (state.tutorialProgress === 0); if(isFirst) nextTutorialStep();
+        showRewardAd(() => {
+            const reward = isFirst ? 150000 : (state.activeId || 1) * 100000;
+            state.cash += reward; createPopText(window.innerWidth/2, window.innerHeight - 150, `+$${formatNum(reward)}`); save();
+        });
+    }
+
+    function buyFloor() {
+        const p = state.data[state.activeId], cost = getCostFloor(p, state.activeId);
+        if(state.cash >= cost) { state.cash -= cost; p.floors++; p.stocks.push(0); save(); enterPhase(state.activeId); return true; }
+        return false;
+    }
+
+    function buyWorker() {
+        const p = state.data[state.activeId], cost = getCostWork(p, state.activeId);
+        if(state.cash >= cost) { state.cash -= cost; p.workSpeed += 5; save(); updateShop(); }
+    }
+
+    function buyEl() {
+        const p = state.data[state.activeId], cost = getCostEl(p, state.activeId);
+        if(state.cash >= cost) { state.cash -= cost; p.elSpeed += 20; save(); updateShop(); }
+    }
+
+    function buyManager() {
+        const p = state.data[state.activeId], cost = getManagerCost(state.activeId);
+        if(!p.manager && state.cash >= cost) { state.cash -= cost; p.manager = true; p.elDir = 1; save(); updateShop(); return true; }
+        return false;
+    }
+
+    function updateShop() {
+        const p = state.data[state.activeId], m = state.activeId;
+        document.getElementById('c-floor').innerText = `$${formatNum(getCostFloor(p, m))}`;
+        document.getElementById('c-work').innerText = `$${formatNum(getCostWork(p, m))}`;
+        document.getElementById('c-el').innerText = `$${formatNum(getCostEl(p, m))}`;
+        document.getElementById('c-manager').innerText = p.manager ? "Hired" : `$${formatNum(getManagerCost(m))}`;
+    }
+
+    function unlock(id, e) {
+        e.stopPropagation();
+        if(state.cash >= PHASES[id].cost) { state.cash -= PHASES[id].cost; state.unlocked.push(id); save(); renderHub(); }
+        else { alert("Not enough cash!"); }
+    }
+
+    function claimOffline(watchAd) {
+        if (watchAd) showRewardAd(() => { state.cash += pendingOfflineCash * 2; finishOffline(); });
+        else { state.cash += pendingOfflineCash; finishOffline(); }
+    }
+
+    function finishOffline() { document.getElementById('offline-overlay').style.display = 'none'; pendingOfflineCash = 0; save(); }
+
+    function prestige() {
+        if(state.cash < 10000000) return alert("Need $10M to Prestige!");
+        if(confirm("Reset progress for permanent boost?")) {
+            triggerMidroll(() => {
+                state.multiplier += Math.floor(state.cash / 10000000) * 0.5;
+                state.cash = 500; state.unlocked = [1]; state.data = {}; save(); location.reload();
+            });
+        }
+    }
+
+    function goHub() { state.activeId = null; document.getElementById('hub-view').style.display = 'grid'; document.getElementById('game-view').style.display = 'none'; document.getElementById('back-btn').style.display = 'none'; renderHub(); }
+
+    function createPopText(x, y, txt) {
+        const t = document.createElement('div'); t.className = 'pop-text'; t.innerText = txt; t.style.left = x + 'px'; t.style.top = y + 'px'; document.body.appendChild(t);
+        setTimeout(() => t.remove(), 1200);
+    }
+
+    function checkTutorial() {
+        if(state.tutorialProgress >= tutorialSteps.length || !state.activeId) return;
+        const p = tutorialSteps[state.tutorialProgress];
+        document.getElementById('t-title').innerText = p.title; document.getElementById('t-text').innerHTML = p.text;
+        document.getElementById('tutorial-overlay').style.display = 'flex';
+        document.getElementById('t-btn').style.display = p.element ? 'none' : 'block';
+        if(p.element) document.getElementById(p.element).classList.add('tutorial-highlight');
+    }
+
+    function nextTutorialStep() {
+        const p = tutorialSteps[state.tutorialProgress]; if(p && p.element) document.getElementById(p.element).classList.remove('tutorial-highlight');
+        state.tutorialProgress++; document.getElementById('tutorial-overlay').style.display = 'none'; save(); checkTutorial();
+    }
+
+    function wrappedBuyFloor() { if(state.tutorialProgress === 1) { if(buyFloor()) nextTutorialStep(); } else buyFloor(); }
+    function wrappedBuyManager() { if(state.tutorialProgress === 2) { if(buyManager()) nextTutorialStep(); } else buyManager(); }
+
+    window.onload = init;
+</script>
+</body>
+</html>
